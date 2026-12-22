@@ -1,6 +1,6 @@
-# 设备伪装（DeviceSpoof）2.1.1
+# 设备伪装（DeviceSpoof）2.1.2
 
-**语言 / Languages:** [简体中文](#设备伪装devicespoof211) | [English](#devicespoof-211-english)
+**语言 / Languages:** [简体中文](#设备伪装devicespoof212) | [English](#devicespoof-212-english)
 
 [![Build Debug APK](https://github.com/yarbtu/DeviceSpoof/actions/workflows/build.yml/badge.svg)](https://github.com/yarbtu/DeviceSpoof/actions/workflows/build.yml)
 
@@ -8,10 +8,9 @@
 
 > 仅用于学习研究与隐私保护，请在合法合规的前提下使用。
 
-## 2.1.1 更新亮点
+## 2.1.2 更新亮点
 
-- 新增多款 2025–2026 平板设备，内置机型库扩展到 180 款。
-- 修复若干小细节，补齐英文界面文案并清理冗余代码。
+- 优化了进入软件时的交互逻辑，默认进入「分流」页面。
 
 ## 2.0 更新亮点
 
@@ -101,18 +100,17 @@ app/src/main/java/com/devicespoof/module/
 
 ---
 
-# DeviceSpoof 2.1.1 (English)
+# DeviceSpoof 2.1.2 (English)
 
-**Language:** [简体中文](#设备伪装devicespoof211) | [English](#devicespoof-211-english)
+**Language:** [简体中文](#设备伪装devicespoof212) | [English](#devicespoof-212-english)
 
 An LSPosed module for per-app device spoofing: device model, identifiers, network information, carrier and GPS location.
 
 > For learning, research and privacy protection only. Use it legally and responsibly.
 
-## What's New in 2.1.1
+## What's New in 2.1.2
 
-- Added several 2025–2026 tablets, expanding the built-in model library to 180 devices.
-- Fixed minor details, completed English UI strings and cleaned up redundant code.
+- Improved launch flow; the app now opens on the Route tab by default.
 
 ## What's New in 2.0
 

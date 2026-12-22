@@ -63,7 +63,7 @@ class MainActivity : Activity() {
         SpoofStore.migrate(this)
         setContentView(buildRoot())
         RemotePrefs.serviceListeners.add(serviceListener)
-        showTab(0)
+        showTab(1)
     }
 
     override fun onResume() {
