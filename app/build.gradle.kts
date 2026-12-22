@@ -11,11 +11,11 @@ android {
         applicationId = "io.github.yarbtu.devicespoof"
         minSdk = 29
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.5.0"
+        versionCode = 20
+        versionName = "2.0.0"
     }
 
-    // release 签名：只有存在 KEYSTORE_FILE 环境变量且文件存在时才启用（GitHub Actions 通过 Secrets 提供）
+
     val ksPath = System.getenv("KEYSTORE_FILE").orEmpty()
     signingConfigs {
         if (ksPath.isNotEmpty() && file(ksPath).exists()) {
@@ -46,11 +46,11 @@ android {
 }
 
 dependencies {
-    // LSPosed 现代 API（libxposed API 101），运行时由 LSPosed 框架提供
+
     compileOnly("io.github.libxposed:api:101.0.1")
-    // 远程偏好服务：提供 io.github.libxposed.service.XposedProvider（authority = <包名>.XposedService）
+
     implementation("io.github.libxposed:service:101.0.0") {
-        // 该库自带的 kotlin-stdlib 2.2 与工程的 Kotlin 2.0 编译器不兼容，统一用工程自带版本
+
         exclude(group = "org.jetbrains.kotlin")
     }
 }

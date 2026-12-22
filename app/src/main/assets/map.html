@@ -46,7 +46,7 @@
     put(e.latlng.lat, e.latlng.lng, false);
     notify(e.latlng.lat, e.latlng.lng);
   });
-  // 供 Android 调用：设置标记点（search 命中 / 初始坐标）
+
   window.setPoint = function (lat, lng, zoom, moveView) {
     put(Number(lat), Number(lng), moveView !== false, zoom ? Number(zoom) : 12);
   };

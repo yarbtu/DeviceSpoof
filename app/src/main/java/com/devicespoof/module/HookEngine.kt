@@ -21,11 +21,6 @@ import java.util.TimeZone
 import java.util.concurrent.Executor
 import java.util.function.Consumer
 
-/**
- * 真正的 Hook 实现（基于 libxposed API 101）：
- * 把配置里的字段替换到目标应用的各个系统 API 返回值上。
- * 每一处 hook 都单独 try/catch，某个字段失败不影响其它字段。
- */
 class HookEngine(
     private val api: XposedModule,
     private val fields: Map<String, String>,
@@ -61,8 +56,6 @@ class HookEngine(
         hookLocale()
     }
 
-    // ------------------------------------------------------------------ Hook 工具
-
     private fun hookOne(exec: Executable, hooker: XposedInterface.Hooker) {
         try {
             api.hook(exec).intercept(hooker)
@@ -71,7 +64,6 @@ class HookEngine(
         }
     }
 
-    /** 在类及其父类中按方法名 Hook 所有同名方法 */
     private fun hookAllByName(cls: Class<*>, name: String, hooker: XposedInterface.Hooker) {
         var c: Class<*>? = cls
         while (c != null && c != Any::class.java) {
@@ -90,7 +82,6 @@ class HookEngine(
 
     // ------------------------------------------------------------------ Build
 
-    /** 直接替换 android.os.Build 的静态字段 */
     private fun hookBuildFields() {
         val map = mapOf(
             "brand" to "BRAND",
@@ -116,7 +107,6 @@ class HookEngine(
         }
     }
 
-    /** 修改静态字段：先尝试普通反射，失败再尝试通过字段所在类的 ClassLoader 重新查找 */
     private fun setStaticField(cls: Class<*>, fieldName: String, value: String) {
         val f = cls.getDeclaredField(fieldName)
         f.isAccessible = true
@@ -125,7 +115,6 @@ class HookEngine(
 
     // ------------------------------------------------------------------ SystemProperties
 
-    /** 很多应用/原生库通过 SystemProperties（getprop）读取设备信息，这里一并伪装 */
     private fun hookSystemProperties() {
         val props = HashMap<String, String>()
         fields["brand"]?.let {
@@ -245,7 +234,7 @@ class HookEngine(
             warn("Settings.Secure.getString", t)
         }
         try {
-            // 隐藏方法 getStringForUser(ContentResolver, String, int)
+
             hookAllByName(Settings.Secure::class.java, "getStringForUser", hooker)
         } catch (t: Throwable) {
             warn("Settings.Secure.getStringForUser", t)
@@ -291,22 +280,12 @@ class HookEngine(
             hookAllByName(TelephonyManager::class.java, method, fixedHooker(value))
         }
 
-        // 运营商 ID 名称（Android 10+ 常用）
         fields["sim_operator_name"]?.let { name ->
             hookAllByName(TelephonyManager::class.java, "getSimCarrierIdName", fixedHooker(name))
             hookAllByName(TelephonyManager::class.java, "getSimSpecificCarrierIdName", fixedHooker(name))
         }
     }
 
-    // ------------------------------------------------------------------ 运营商（订阅信息 / 服务状态）
-
-    /**
-     * 很多应用（尤其 Android 10+）不只调 TelephonyManager 的 getter，而是通过：
-     *  - SubscriptionManager.getActiveSubscriptionInfoList() -> SubscriptionInfo.getCarrierName()/getDisplayName()/getMcc()/getMnc()/getIsoCountryCode()
-     *  - TelephonyManager.getServiceState() -> ServiceState.getOperatorAlphaLong()/getOperatorNumeric()
-     *  - TelephonyManager.getSimCarrierIdName()
-     * 读取运营商。这里一并拦截，避免只改 getSimOperator 却仍读到真实运营商。
-     */
     private fun hookCarrierExtras() {
         val name = fields["sim_operator_name"]
         val code = fields["sim_operator"]
@@ -319,7 +298,7 @@ class HookEngine(
             }
             if (country != null) {
                 hookAllByName(SubscriptionInfo::class.java, "getIsoCountryCode", fixedHooker(country.lowercase()))
-                // Device Info 等 APP 实际读取的是隐藏/旧接口 getCountryIso() 来决定国旗
+
                 hookAllByName(SubscriptionInfo::class.java, "getCountryIso", fixedHooker(country.lowercase()))
             }
             if (code != null) {
@@ -378,13 +357,6 @@ class HookEngine(
         }
     }
 
-    // ------------------------------------------------------------------ NetworkInterface（Wi-Fi MAC 的真实泄漏面）
-
-    /**
-     * 新版 Android 上 WifiInfo.getMacAddress() 往往返回 02:00:00:00:00:00，
-     * 很多设备信息 APP 会改读 java.net.NetworkInterface.getHardwareAddress()（网卡真实 MAC）。
-     * 对 wlan/eth 类接口返回配置的 Wi-Fi MAC；其它接口放行。
-     */
     private fun hookNetworkInterfaces() {
         val macStr = fields["wifi_mac"] ?: return
         val macBytes = parseMac(macStr) ?: return
@@ -431,14 +403,6 @@ class HookEngine(
         }
     }
 
-    // ------------------------------------------------------------------ GPS 位置
-
-    /**
-     * GPS 伪装：只对勾选并填写了合法经纬度的目标应用生效。
-     * - LocationManager.getLastKnownLocation(provider...) / getLastLocation(...) 返回构造好的 Location
-     * - Location.getLatitude() / getLongitude() 返回目标坐标（兜底应用自己持有 Location 对象的场景）
-     * 说明：仅影响 android.location 框架 API；Google Play 服务 FusedLocationProviderClient 的定位来自 GMS 进程，不在作用域内，无法拦截。
-     */
     private fun hookLocation() {
         val lat = fields["gps_lat"]?.trim()?.toDoubleOrNull() ?: return
         val lon = fields["gps_lon"]?.trim()?.toDoubleOrNull() ?: return
@@ -476,7 +440,6 @@ class HookEngine(
             warn("hook LocationManager.getLastKnownLocation failed", t)
         }
 
-        // getCurrentLocation（Android 11+ 推荐接口，异步回调 Consumer<Location>）
         try {
             val currentHooker = object : XposedInterface.Hooker {
                 override fun intercept(chain: XposedInterface.Chain): Any? {
@@ -507,7 +470,6 @@ class HookEngine(
         }
     }
 
-    /** 构造一个带目标坐标的 Location（provider 沿用调用方传入的 gps/network/passive/fused） */
     private fun buildLocation(provider: String, lat: Double, lon: Double): Location {
         val loc = try {
             Location(provider)

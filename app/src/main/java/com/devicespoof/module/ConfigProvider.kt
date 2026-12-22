@@ -7,11 +7,6 @@ import android.net.Uri
 import android.os.Bundle
 import org.json.JSONObject
 
-/**
- * 配置读取通道（远程偏好不可用时的兜底）。
- * 被 Hook 的应用通过 contentResolver.call("content://com.devicespoof.module.config", "config", 包名, ...)
- * 拿到配置 JSON：优先返回该包名的单独配置，没有则返回默认配置。
- */
 class ConfigProvider : ContentProvider() {
 
     override fun onCreate(): Boolean = true
@@ -21,17 +16,23 @@ class ConfigProvider : ContentProvider() {
         if (method == "config") {
             val ctx = context ?: return out
             val prefs = SpoofSchema.prefs(ctx)
-            val defaultBlob = prefs.getString(SpoofSchema.BLOB_KEY, "{}") ?: "{}"
+            val pkg = arg.orEmpty()
             var result: String? = null
-            if (!arg.isNullOrBlank()) {
-                try {
-                    val map = JSONObject(prefs.getString(SpoofSchema.APP_BLOBS_KEY, "{}") ?: "{}")
-                    val own = map.optString(arg, "")
-                    if (own.isNotBlank()) result = own
-                } catch (_: Throwable) {
+            if (pkg.isNotEmpty()) {
+                val single = SpoofSchema.parseStringList(prefs.getString(SpoofSchema.ROUTE_SINGLE_KEY, "[]"))
+                val general = SpoofSchema.parseStringList(prefs.getString(SpoofSchema.ROUTE_GENERAL_KEY, "[]"))
+                if (single.contains(pkg)) {
+                    val appBlobsRaw = prefs.getString(SpoofSchema.APP_BLOBS_KEY, "{}") ?: "{}"
+                    result = try {
+                        JSONObject(appBlobsRaw).optString(pkg, "").ifBlank { null }
+                    } catch (_: Throwable) {
+                        null
+                    }
+                } else if (general.contains(pkg)) {
+                    result = prefs.getString(SpoofSchema.BLOB_KEY, null)
                 }
             }
-            out.putString("json", result ?: defaultBlob)
+            out.putString("json", result ?: "{}")
         }
         return out
     }

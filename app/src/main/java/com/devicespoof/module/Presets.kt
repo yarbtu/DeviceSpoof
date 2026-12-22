@@ -5,7 +5,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.SecureRandom
 
-/** 机型预设：选中后自动填充 Build 相关字段 */
 data class ModelPreset(
     val name: String,
     val brand: String,
@@ -19,7 +18,7 @@ data class ModelPreset(
     val buildId: String,
     val bootloader: String,
     val fingerprint: String,
-    /** 指纹对应的 Android 版本号，仅用于列表展示，不写入字段 */
+
     val release: String = ""
 ) {
     fun toMap(): Map<String, String> = mapOf(
@@ -37,10 +36,6 @@ data class ModelPreset(
     )
 }
 
-/**
- * 国家/地区档案：让运营商、时区、语言、号码格式保持一致。
- * timezone 即该地区默认时区，locale 即该地区默认语言。
- */
 data class CountryProfile(
     val iso: String,
     val label: String,
@@ -51,15 +46,14 @@ data class CountryProfile(
     val locale: String,
     val phonePrefixes: List<String>,
     val phoneLength: Int,
-    /** 首都名称（用于界面提示与 GPS 默认坐标说明） */
+
     val capital: String = "",
-    /** 首都纬度（选国家时作为默认 GPS 纬度） */
+
     val lat: Double = 0.0,
-    /** 首都经度（选国家时作为默认 GPS 经度） */
+
     val lon: Double = 0.0
 )
 
-/** 离线地名库条目（assets/places.json）：用于地图选点对话框的关键字搜索 */
 data class Place(
     val name: String,
     val en: String,
@@ -70,20 +64,14 @@ data class Place(
 
 object Presets {
 
-    // ------------------------------------------------------------------ 机型库（assets/models.json）
-
-    /** 一个品牌分组（仅用于界面归类；机型 Build 字段保持指纹原值） */
     data class ModelGroup(val id: String, val name: String, val en: String, val models: List<ModelPreset>)
 
     @Volatile
     private var cachedGroups: List<ModelGroup>? = null
 
-    // ------------------------------------------------------------------ 离线地名库（assets/places.json）
-
     @Volatile
     private var cachedPlaces: List<Place>? = null
 
-    /** 读取离线地名库（各国首都 + 主要城市，含中文名、英文名、国家、经纬度） */
     fun places(ctx: Context): List<Place> {
         cachedPlaces?.let { return it }
         synchronized(this) {
@@ -104,9 +92,6 @@ object Presets {
         }
     }
 
-    // ------------------------------------------------------------------ 机型库（assets/models.json）
-
-    /** 读取并解析 assets/models.json（首次调用后缓存） */
     fun groups(ctx: Context): List<ModelGroup> {
         cachedGroups?.let { return it }
         synchronized(this) {
@@ -117,7 +102,6 @@ object Presets {
         }
     }
 
-    /** 全部机型（供「随机全部」使用） */
     fun allModels(ctx: Context): List<ModelPreset> = groups(ctx).flatMap { it.models }
 
     private fun loadGroups(ctx: Context): List<ModelGroup> {
@@ -160,9 +144,8 @@ object Presets {
         return out
     }
 
-    /** 103 个国家/地区档案；locale 与 timezone 一一对应 */
     val countries: List<CountryProfile> = listOf(
-        // ---------- 亚洲 ----------
+
         CountryProfile("cn", "中国", "460", "46000", "China Mobile", "Asia/Shanghai", "zh-CN", listOf("138", "139", "150", "158", "186"), 11, "北京", 39.9057, 116.3913),
         CountryProfile("hk", "中国香港", "454", "45400", "CSL", "Asia/Hong_Kong", "zh-HK", listOf("51", "56", "61", "91"), 8, "香港", 22.2766, 114.1693),
         CountryProfile("mo", "中国澳门", "455", "45501", "CTM", "Asia/Macau", "zh-MO", listOf("62", "66"), 8, "澳门", 22.1758, 113.5514),
@@ -204,7 +187,6 @@ object Presets {
         CountryProfile("iq", "伊拉克", "418", "41801", "Zain Iraq", "Asia/Baghdad", "ar-IQ", listOf("07"), 10, "巴格达", 33.3062, 44.3872),
         CountryProfile("cy", "塞浦路斯", "280", "28001", "Cyta", "Asia/Nicosia", "el-CY", listOf("99"), 8, "尼科西亚", 35.1747, 33.3639),
 
-        // ---------- 非洲 ----------
         CountryProfile("eg", "埃及", "602", "60201", "Vodafone Egypt", "Africa/Cairo", "ar-EG", listOf("01"), 10, "开罗", 30.0444, 31.2357),
         CountryProfile("ma", "摩洛哥", "604", "60401", "IAM", "Africa/Casablanca", "ar-MA", listOf("06"), 9, "拉巴特", 34.0218, -6.8409),
         CountryProfile("dz", "阿尔及利亚", "603", "60301", "Mobilis", "Africa/Algiers", "ar-DZ", listOf("05", "06"), 9, "阿尔及尔", 36.7729, 3.0588),
@@ -218,12 +200,10 @@ object Presets {
         CountryProfile("et", "埃塞俄比亚", "636", "63601", "Ethio Telecom", "Africa/Addis_Ababa", "am-ET", listOf("09"), 9, "亚的斯亚贝巴", 9.0358, 38.7524),
         CountryProfile("sn", "塞内加尔", "608", "60801", "Orange SN", "Africa/Dakar", "fr-SN", listOf("77", "78"), 9, "达喀尔", 14.6934, -17.4479),
 
-        // ---------- 北美洲 ----------
         CountryProfile("us", "美国", "310", "310260", "T-Mobile", "America/New_York", "en-US", listOf("212", "415", "305", "646"), 10, "华盛顿", 38.8951, -77.0364),
         CountryProfile("ca", "加拿大", "302", "302220", "Telus", "America/Toronto", "en-CA", listOf("416", "604", "514"), 10, "渥太华", 45.4209, -75.6901),
         CountryProfile("mx", "墨西哥", "334", "334020", "Telcel", "America/Mexico_City", "es-MX", listOf("55", "81"), 10, "墨西哥城", 19.4326, -99.1332),
 
-        // ---------- 南美洲 ----------
         CountryProfile("br", "巴西", "724", "72402", "TIM", "America/Sao_Paulo", "pt-BR", listOf("11", "21"), 11, "巴西利亚", -15.794, -47.8828),
         CountryProfile("ar", "阿根廷", "722", "722310", "Claro", "America/Argentina/Buenos_Aires", "es-AR", listOf("11"), 10, "布宜诺斯艾利斯", -34.6096, -58.3888),
         CountryProfile("cl", "智利", "730", "73001", "Entel", "America/Santiago", "es-CL", listOf("9"), 9, "圣地亚哥", -33.4377, -70.6511),
@@ -235,7 +215,6 @@ object Presets {
         CountryProfile("py", "巴拉圭", "744", "74401", "Tigo", "America/Asuncion", "es-PY", listOf("09"), 9, "亚松森", -25.28, -57.6344),
         CountryProfile("bo", "玻利维亚", "736", "73601", "Viva", "America/La_Paz", "es-BO", listOf("7"), 8, "苏克雷", -19.0477, -65.2594),
 
-        // ---------- 欧洲 ----------
         CountryProfile("gb", "英国", "234", "23415", "Vodafone UK", "Europe/London", "en-GB", listOf("07"), 11, "伦敦", 51.5074, -0.1278),
         CountryProfile("ie", "爱尔兰", "272", "27201", "Vodafone IE", "Europe/Dublin", "en-IE", listOf("08"), 9, "都柏林", 53.3494, -6.2606),
         CountryProfile("fr", "法国", "208", "20801", "Orange F", "Europe/Paris", "fr-FR", listOf("06", "07"), 9, "巴黎", 48.8535, 2.3484),
@@ -271,23 +250,19 @@ object Presets {
         CountryProfile("lu", "卢森堡", "270", "27001", "POST", "Europe/Luxembourg", "fr-LU", listOf("6"), 9, "卢森堡", 49.6113, 6.1298),
         CountryProfile("mt", "马耳他", "278", "27801", "Vodafone MT", "Europe/Malta", "mt-MT", listOf("7", "9"), 8, "瓦莱塔", 35.899, 14.5137),
 
-        // ---------- 大洋洲 ----------
         CountryProfile("au", "澳大利亚", "505", "50501", "Telstra", "Australia/Sydney", "en-AU", listOf("04"), 9, "堪培拉", -35.2976, 149.1013),
         CountryProfile("nz", "新西兰", "530", "53001", "Vodafone NZ", "Pacific/Auckland", "en-NZ", listOf("02"), 9, "惠灵顿", -41.2888, 174.7772),
         CountryProfile("fj", "斐济", "542", "54201", "Vodafone Fiji", "Pacific/Fiji", "en-FJ", listOf("7", "9"), 7, "苏瓦", -18.1416, 178.4422),
         CountryProfile("pg", "巴布亚新几内亚", "537", "53701", "Digicel", "Pacific/Port_Moresby", "en-PG", listOf("7"), 8, "莫尔兹比港", -9.4743, 147.16)
     )
 
-    /** 按语言地区标签找国家档案（用于自动匹配时区） */
     fun byLocale(tag: String): CountryProfile? =
         countries.firstOrNull { it.locale.equals(tag.trim(), ignoreCase = true) }
 
-    /** 按国家码找国家档案 */
     fun byIso(iso: String): CountryProfile? =
         countries.firstOrNull { it.iso.equals(iso.trim(), ignoreCase = true) }
 }
 
-/** 随机值生成器：IMEI / ICCID 带 Luhn 校验位 */
 object Rand {
     private val rnd = SecureRandom()
     private const val HEX = "0123456789abcdef"
@@ -302,10 +277,9 @@ object Rand {
 
     fun pick(list: List<String>): String = list[rnd.nextInt(list.size)]
 
-    /** 在 body 末尾追加 Luhn 校验位 */
     fun luhnComplete(body: String): String {
         var sum = 0
-        var double = true // 从右往左，校验位占第一位，所以 body 最右位需要乘 2
+        var double = true
         for (i in body.length - 1 downTo 0) {
             var d = body[i] - '0'
             if (double) {
