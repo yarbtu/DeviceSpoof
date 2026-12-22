@@ -1,6 +1,6 @@
-# 设备伪装（DeviceSpoof）2.1.0
+# 设备伪装（DeviceSpoof）2.1.1
 
-**语言 / Languages:** [简体中文](#设备伪装devicespoof210) | [English](#devicespoof-210-english)
+**语言 / Languages:** [简体中文](#设备伪装devicespoof211) | [English](#devicespoof-211-english)
 
 [![Build Debug APK](https://github.com/yarbtu/DeviceSpoof/actions/workflows/build.yml/badge.svg)](https://github.com/yarbtu/DeviceSpoof/actions/workflows/build.yml)
 
@@ -8,13 +8,11 @@
 
 > 仅用于学习研究与隐私保护，请在合法合规的前提下使用。
 
-## 2.1.0 更新亮点
+## 2.1.1 更新亮点
 
-- **主页滑动切页**：通配 / 分流 / 定制三个标签支持左右跟手滑动切换，带阻尼回弹与减速动画；滑动期间使用硬件层并延后刷新，最高请求 90Hz 刷新率，切页更顺滑。
-- **全球国家与运营商补全**：内置国家/地区扩充到 220 个；选择语言地区时自动匹配时区、首都经纬度，并随机生成对应运营商的运营代码、名称、国家代码、IMSI、ICCID 及符合当地位数的本机号码（无资料时留空）。
-- **机型选择改版**：设备型号页删除主板、硬件、显示版本、引导程序与序列号；选择机型改为「选择品牌」按钮 + 品牌列表，选中机型直接回填。
-- **交互细节与提示优化**：运营商页「随机国家/地区」改为锚定当前国家的「随机」；反馈提示改为顶部纯文字显示，紧贴状态栏；删除无用字段、旧 Hook 与冗余资源。
-- 优化了一些小细节。
+- 新增多款 2025–2026 平板设备，内置机型库扩展到 180 款。
+- 修复若干小细节，补齐英文界面文案并清理冗余代码。
+
 ## 2.0 更新亮点
 
 ### 全新应用图标
@@ -103,21 +101,19 @@ app/src/main/java/com/devicespoof/module/
 
 ---
 
-# DeviceSpoof 2.1.0 (English)
+# DeviceSpoof 2.1.1 (English)
 
-**Language:** [简体中文](#设备伪装devicespoof210) | [English](#devicespoof-210-english)
+**Language:** [简体中文](#设备伪装devicespoof211) | [English](#devicespoof-211-english)
 
 An LSPosed module for per-app device spoofing: device model, identifiers, network information, carrier and GPS location.
 
 > For learning, research and privacy protection only. Use it legally and responsibly.
 
-## What's New in 2.1.0
+## What's New in 2.1.1
 
-- **Swipe between tabs**: General / Route / Custom pages now follow your finger horizontally, with edge resistance, fling support and decelerated settle animations. Pages use hardware layers while moving and refresh after settling; the app requests a 90Hz display mode for smoother motion.
-- **Complete country & carrier data**: Built-in countries/regions expanded to 220. Picking a locale now also sets timezone and capital coordinates, and generates matching carrier code, name, country code, IMSI, ICCID and a local-length phone number (left blank when unavailable).
-- **Reworked model picker**: Removed motherboard, hardware, display, bootloader and serial fields; pick a brand via the "Pick brand" button and tap a model to fill it in.
-- **Interaction polish**: Carrier "Random" is anchored to the current country; feedback toasts are plain text at the very top; dead fields, legacy hooks and unused resources were cleaned up.
-- Tweaked a few minor details.
+- Added several 2025–2026 tablets, expanding the built-in model library to 180 devices.
+- Fixed minor details, completed English UI strings and cleaned up redundant code.
+
 ## What's New in 2.0
 
 ### New App Icon

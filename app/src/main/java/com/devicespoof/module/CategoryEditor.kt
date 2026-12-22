@@ -225,7 +225,7 @@ class CategoryEditor(
             val la = latText.toDoubleOrNull()
             val lo = lonText.toDoubleOrNull()
             if (la == null || la < -90.0 || la > 90.0 || lo == null || lo < -180.0 || lo > 180.0) {
-                act.toastTop("GPS 坐标无效：纬度 -90 ~ 90，经度 -180 ~ 180")
+                act.toastTop(Loc.s("GPS 坐标无效：纬度 -90 ~ 90，经度 -180 ~ 180", "Invalid GPS coordinates: latitude -90 to 90, longitude -180 to 180"))
                 return
             }
         }
@@ -260,12 +260,12 @@ class CategoryEditor(
     private fun randomModel() {
         val all = Presets.allModels(act)
         if (all.isEmpty()) {
-            act.toastTop("机型库读取失败")
+            act.toastTop(Loc.s("机型库读取失败", "Failed to load model library"))
             return
         }
         val m = all.random()
         applyModel(m)
-        act.toastTop("已随机机型 ${m.name}（${m.model}）")
+        act.toastTop(Loc.s("已随机机型 ${m.name}（${m.model}）", "Random model: ${m.name} (${m.model})"))
     }
 
     private fun randomIdentity() {
@@ -273,7 +273,7 @@ class CategoryEditor(
         setField("imei", Rand.imei())
         setField("imei2", Rand.imei())
         setField("meid", Rand.meid())
-        act.toastTop("已随机设备标识")
+        act.toastTop(Loc.s("已随机设备标识", "Device identifiers randomized"))
     }
 
     private fun randomNetwork() {
@@ -281,7 +281,7 @@ class CategoryEditor(
         setField("wifi_bssid", Rand.mac())
         setField("wifi_ssid", Rand.ssid())
         setField("bt_mac", Rand.mac())
-        act.toastTop("已随机网络信息")
+        act.toastTop(Loc.s("已随机网络信息", "Network info randomized"))
     }
 
     private fun setOptionalField(key: String, value: String) {
@@ -297,11 +297,12 @@ class CategoryEditor(
         val anchor = anchoredCarrierCountry()
         val c = anchor ?: Presets.countries.random()
         for ((k, v) in Presets.carrierFields(c)) setOptionalField(k, v)
-        val op = if (c.operatorName.isNotEmpty()) "（${c.operatorName}）" else ""
+        val op = if (c.operatorName.isNotEmpty()) Loc.s("（${c.operatorName}）", " (${c.operatorName})") else ""
         if (anchor != null) {
-            act.toastTop("已随机 ${c.label} 运营商：${c.operatorName}${if (c.simOperator.isNotEmpty()) "（${c.simOperator}）" else ""}")
+            val sim = if (c.simOperator.isNotEmpty()) Loc.s("（${c.simOperator}）", " (${c.simOperator})") else ""
+            act.toastTop(Loc.s("已随机 ${c.label} 运营商：${c.operatorName}$sim", "Random ${c.label} carrier: ${c.operatorName}$sim"))
         } else {
-            act.toastTop("未选择国家/地区，已随机：${c.label}$op")
+            act.toastTop(Loc.s("未选择国家/地区，已随机：${c.label}$op", "No country/region selected; random: ${c.label}$op"))
         }
     }
 
@@ -322,10 +323,15 @@ class CategoryEditor(
         val c = Presets.byLocale(tag) ?: return
         applyCountry(c)
         val extra = if (c.lat != 0.0 || c.lon != 0.0) {
-            "，GPS 自动设为${c.capital}（${String.format(java.util.Locale.US, "%.4f", c.lat)}, ${String.format(java.util.Locale.US, "%.4f", c.lon)}）"
+            val coord = String.format(java.util.Locale.US, "%.4f, %.4f", c.lat, c.lon)
+            Loc.s("，GPS 自动设为${c.capital}（$coord）", ", GPS set to ${c.capital} ($coord)")
         } else ""
-        val carrierNote = if (c.operatorName.isNotEmpty()) "，运营商自动设为 ${c.operatorName}" else "，运营商信息暂无"
-        act.toastTop("已选择 ${c.locale}（${c.label}），时区自动设为 ${c.timezone}$extra$carrierNote", true)
+        val carrierNote = if (c.operatorName.isNotEmpty()) {
+            Loc.s("，运营商自动设为 ${c.operatorName}", ", carrier set to ${c.operatorName}")
+        } else {
+            Loc.s("，运营商信息暂无", ", no carrier info")
+        }
+        act.toastTop(Loc.s("已选择 ${c.locale}（${c.label}），时区自动设为 ${c.timezone}$extra$carrierNote", "Selected ${c.locale} (${c.label}), timezone set to ${c.timezone}$extra$carrierNote"), true)
     }
 
     private fun randomGpsCountry() {
@@ -333,16 +339,16 @@ class CategoryEditor(
         setField("locale", c.locale)
         lastLocale = c.locale
         applyCountry(c)
-        val extra = if (c.lat != 0.0 || c.lon != 0.0) "，GPS 设为${c.capital}" else ""
-        val carrierNote = if (c.operatorName.isNotEmpty()) "，运营商 ${c.operatorName}" else ""
-        act.toastTop("已随机国家：${c.label}（${c.locale}），时区 ${c.timezone}$extra$carrierNote", true)
+        val extra = if (c.lat != 0.0 || c.lon != 0.0) Loc.s("，GPS 设为${c.capital}", ", GPS set to ${c.capital}") else ""
+        val carrierNote = if (c.operatorName.isNotEmpty()) Loc.s("，运营商 ${c.operatorName}", ", carrier ${c.operatorName}") else ""
+        act.toastTop(Loc.s("已随机国家：${c.label}（${c.locale}），时区 ${c.timezone}$extra$carrierNote", "Random country: ${c.label} (${c.locale}), timezone ${c.timezone}$extra$carrierNote"), true)
     }
 
     private fun showLocaleDialog() {
         val items = Presets.countries
             .map { "${it.locale}  ·  ${it.label}" to "${it.locale} ${it.label} ${it.iso}" }
             .sortedBy { it.first.lowercase() }
-        showSearchSingleChoice("选择语言地区（自动匹配时区、首都经纬度并生成运营商信息）", items) { idx ->
+        showSearchSingleChoice(Loc.s("选择语言地区（自动匹配时区、首都经纬度并生成运营商信息）", "Select locale (auto-fills timezone, capital coordinates and carrier info)"), items) { idx ->
             val display = items[idx].first
             applyLocale(display.substringBefore("  ·").trim())
         }
@@ -352,7 +358,7 @@ private fun showModelPicker() {
         val groups = Presets.groups(act)
         val total = groups.sumOf { it.models.size }
         if (groups.isEmpty()) {
-            act.toastTop("机型库读取失败")
+            act.toastTop(Loc.s("机型库读取失败", "Failed to load model library"))
             return
         }
         val box = LinearLayout(act).apply {
@@ -407,7 +413,7 @@ private fun showModelPicker() {
                 col.setOnClickListener {
                     applyModel(m)
                     dlg.dismiss()
-                    act.toastTop("已填充 ${m.name}（${m.model}），点「保存」生效")
+                    act.toastTop(Loc.s("已填充 ${m.name}（${m.model}），点「保存」生效", "Filled ${m.name} (${m.model}); tap Save to apply"))
                 }
                 return col
             }
@@ -443,7 +449,7 @@ private fun showModelPicker() {
                     val g = groups[position]
                     val selected = position == selBrand
                     return TextView(act).apply {
-                        text = "${g.name}  ${g.en}  ·  ${g.models.size} 款"
+                        text = Loc.s("${g.name}  ${g.en}  ·  ${g.models.size} 款", "${g.name}  ${g.en}  ·  ${g.models.size} models")
                         textSize = 14f
                         setTextColor(Ui.TEXT)
                         if (selected) setTypeface(typeface, Typeface.BOLD)
@@ -531,9 +537,9 @@ private fun showModelPicker() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val search = act.makeInput("搜索地名：北京 / 东京 / Tokyo / 巴黎（离线库 ${places.size} 个地点）", 14f)
+        val search = act.makeInput(Loc.s("搜索地名：北京 / 东京 / Tokyo / 巴黎（离线库 ${places.size} 个地点）", "Search place: Beijing / Tokyo / Paris (${places.size} offline places)"), 14f)
         searchRow.addView(search, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val clearBtn = act.makeSoftButton("清空") { search.setText("") }
+        val clearBtn = act.makeSoftButton(Loc.s("清空", "Clear")) { search.setText("") }
         searchRow.addView(clearBtn, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { leftMargin = act.dp(6) })
@@ -558,8 +564,8 @@ private fun showModelPicker() {
         })
 
         val numType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
-        val latIn = act.makeInput("纬度 -90~90", 14f).apply { inputType = numType; setText(fmtCoord(curLat)) }
-        val lonIn = act.makeInput("经度 -180~180", 14f).apply { inputType = numType; setText(fmtCoord(curLon)) }
+        val latIn = act.makeInput(Loc.s("纬度 -90~90", "Latitude -90~90"), 14f).apply { inputType = numType; setText(fmtCoord(curLat)) }
+        val lonIn = act.makeInput(Loc.s("经度 -180~180", "Longitude -180~180"), 14f).apply { inputType = numType; setText(fmtCoord(curLon)) }
         val coordRow = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -570,7 +576,7 @@ private fun showModelPicker() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = act.dp(6) })
         box.addView(TextView(act).apply {
-            text = "点击地图或拖动标记选点，经纬度会同步到上方输入框，也可直接手动修改；底图瓦片需联网加载，无网时仍可选点。"
+            text = Loc.s("点击地图或拖动标记选点，经纬度会同步到上方输入框，也可直接手动修改；底图瓦片需联网加载，无网时仍可选点。", "Tap the map or drag the marker; coordinates sync to the fields above and can be edited manually. Map tiles need network; picking still works offline.")
             textSize = 11f
             setTextColor(Ui.MUTED)
             setPadding(act.dp(2), act.dp(4), 0, 0)
@@ -683,17 +689,17 @@ private fun showModelPicker() {
             val la = latIn.text.toString().trim().toDoubleOrNull()
             val lo = lonIn.text.toString().trim().toDoubleOrNull()
             if (la == null || la < -90.0 || la > 90.0) {
-                act.toastTop("纬度需为 -90 ~ 90 的数字")
+                act.toastTop(Loc.s("纬度需为 -90 ~ 90 的数字", "Latitude must be between -90 and 90"))
                 return@makePrimaryButton
             }
             if (lo == null || lo < -180.0 || lo > 180.0) {
-                act.toastTop("经度需为 -180 ~ 180 的数字")
+                act.toastTop(Loc.s("经度需为 -180 ~ 180 的数字", "Longitude must be between -180 and 180"))
                 return@makePrimaryButton
             }
             setField("gps_lat", fmtCoord(la))
             setField("gps_lon", fmtCoord(lo))
             dlg.dismiss()
-            act.toastTop("已填入 GPS 坐标（${fmtCoord(la)}, ${fmtCoord(lo)}），点「保存」生效")
+            act.toastTop(Loc.s("已填入 GPS 坐标（${fmtCoord(la)}, ${fmtCoord(lo)}），点「保存」生效", "GPS coordinates filled (${fmtCoord(la)}, ${fmtCoord(lo)}); tap Save to apply"))
         }, LinearLayout.LayoutParams(0, act.dp(46), 1f))
         root.addView(footer)
 
@@ -716,7 +722,7 @@ private fun showModelPicker() {
             orientation = LinearLayout.VERTICAL
             setPadding(act.dp(18), act.dp(8), act.dp(18), 0)
         }
-        val search = act.makeInput("输入关键字模糊搜索", 14f)
+        val search = act.makeInput(Loc.s("输入关键字模糊搜索", "Search by keyword"), 14f)
         val listView = ListView(act).apply { divider = null }
         box.addView(search)
         box.addView(listView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, act.dp(360)).apply {

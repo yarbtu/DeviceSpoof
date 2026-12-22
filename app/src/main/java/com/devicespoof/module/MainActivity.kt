@@ -52,7 +52,7 @@ class MainActivity : Activity() {
     private val iconCache = HashMap<String, Drawable?>()
     private val labelCache = HashMap<String, String>()
 
-    private val serviceListener: () -> Unit = { runOnUiThread { refreshAll() } }
+    private val serviceListener: () -> Unit = { runOnUiThread { refreshForPage(contentHost.currentIndex()) } }
 
     private data class AppEntry(val pkg: String, val label: String)
     private data class SingleItem(val pkg: String, val label: String, val configured: Boolean)
@@ -288,7 +288,7 @@ class MainActivity : Activity() {
                 setTextColor(Ui.TEXT)
             })
             val summary = TextView(this).apply {
-                text = "未配置"
+                text = l("未配置", "Not configured")
                 textSize = 12f
                 setTextColor(Ui.MUTED)
                 setPadding(0, dp(3), 0, 0)
@@ -699,7 +699,7 @@ class MainActivity : Activity() {
                     icon = iconOf(e.pkg),
                     label = e.label,
                     pkg = e.pkg,
-                    statusText = if (e.configured) "已配置" else "未配置",
+                    statusText = if (e.configured) l("已配置", "Configured") else l("未配置", "Not configured"),
                     statusColor = if (e.configured) Ui.GREEN else Ui.GRAY,
                     onClick = { showSingleAppDialog(e.pkg, e.label) },
                     onDelete = {
@@ -802,7 +802,7 @@ class MainActivity : Activity() {
                 setTextColor(Ui.TEXT)
             })
             val summary = TextView(this).apply {
-                text = "未配置"
+                text = l("未配置", "Not configured")
                 textSize = 12f
                 setTextColor(Ui.MUTED)
                 setPadding(0, dp(3), 0, 0)
