@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.yarbtu.devicespoof"
         minSdk = 29
         targetSdk = 35
-        versionCode = 20
-        versionName = "2.0.0"
+        versionCode = 43
+        versionName = "2.1.0"
     }
 
 

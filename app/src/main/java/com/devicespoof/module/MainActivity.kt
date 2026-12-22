@@ -17,11 +17,10 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 
 class MainActivity : Activity() {
 
-    private lateinit var contentHost: FrameLayout
+    private lateinit var contentHost: SwipePagerLayout
     private lateinit var generalPage: View
     private lateinit var routePage: View
     private lateinit var singlePage: View
@@ -60,6 +59,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyMaxRefreshRate()
         SpoofStore.migrate(this)
         setContentView(buildRoot())
         RemotePrefs.serviceListeners.add(serviceListener)
@@ -78,7 +78,7 @@ class MainActivity : Activity() {
 
     private fun l(zh: String, en: String): String = Loc.s(zh, en)
 
-    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    private fun toast(msg: String) = toastTop(msg)
 
     private fun publishNote(): String =
         if (RemotePrefs.service != null) "" else l("（未连接 LSPosed，重新打开本应用后会自动补同步）", " (LSPosed not connected; will sync after reopening the app)")
@@ -107,7 +107,10 @@ class MainActivity : Activity() {
         }
         root.addView(buildHeader())
 
-        contentHost = FrameLayout(this)
+        contentHost = SwipePagerLayout(this).apply {
+            onPageChanged = { index -> updateTabUi(index) }
+            onSettled = { contentHost.postDelayed({ refreshForPage(contentHost.currentIndex()) }, 48) }
+        }
         root.addView(contentHost, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
@@ -115,9 +118,9 @@ class MainActivity : Activity() {
         generalPage = buildGeneralPage()
         routePage = buildRoutePage()
         singlePage = buildSinglePage()
-        contentHost.addView(generalPage)
-        contentHost.addView(routePage)
-        contentHost.addView(singlePage)
+        contentHost.addPage(generalPage)
+        contentHost.addPage(routePage)
+        contentHost.addPage(singlePage)
 
         root.addView(buildBottomBar())
         return root
@@ -188,22 +191,29 @@ class MainActivity : Activity() {
     }
 
     private fun showTab(index: Int) {
-        generalPage.visibility = if (index == 0) View.VISIBLE else View.GONE
-        routePage.visibility = if (index == 1) View.VISIBLE else View.GONE
-        singlePage.visibility = if (index == 2) View.VISIBLE else View.GONE
+        contentHost.setPage(index)
+    }
+
+    private fun updateTabUi(index: Int) {
         for (i in tabIcons.indices) {
             val color = if (i == index) Ui.TEXT else Ui.GRAY
             tabIcons[i].setColorFilter(color)
             tabLabels[i].setTextColor(color)
             tabLabels[i].setTypeface(if (i == index) Typeface.DEFAULT_BOLD else Typeface.DEFAULT)
         }
-        refreshAll()
     }
-
     private fun refreshAll() {
         refreshGeneralPage()
         loadRouteApps()
         loadSingleApps()
+    }
+
+    private fun refreshForPage(index: Int) {
+        when (index) {
+            0 -> refreshGeneralPage()
+            1 -> loadRouteApps()
+            2 -> loadSingleApps()
+        }
     }
 
     private fun buildGeneralPage(): View {

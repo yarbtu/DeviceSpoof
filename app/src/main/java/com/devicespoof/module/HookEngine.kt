@@ -44,7 +44,6 @@ class HookEngine(
     fun install() {
         hookBuildFields()
         hookSystemProperties()
-        hookSerial()
         hookAndroidId()
         hookTelephony()
         hookCarrierExtras()
@@ -80,8 +79,6 @@ class HookEngine(
         override fun intercept(chain: XposedInterface.Chain): Any = value
     }
 
-    // ------------------------------------------------------------------ Build
-
     private fun hookBuildFields() {
         val map = mapOf(
             "brand" to "BRAND",
@@ -89,13 +86,8 @@ class HookEngine(
             "model" to "MODEL",
             "device" to "DEVICE",
             "product" to "PRODUCT",
-            "board" to "BOARD",
-            "hardware" to "HARDWARE",
-            "display" to "DISPLAY",
             "build_id" to "ID",
-            "bootloader" to "BOOTLOADER",
-            "fingerprint" to "FINGERPRINT",
-            "serial" to "SERIAL"
+            "fingerprint" to "FINGERPRINT"
         )
         for ((key, fieldName) in map) {
             val v = fields[key] ?: continue
@@ -112,9 +104,6 @@ class HookEngine(
         f.isAccessible = true
         f.set(null, value)
     }
-
-    // ------------------------------------------------------------------ SystemProperties
-
     private fun hookSystemProperties() {
         val props = HashMap<String, String>()
         fields["brand"]?.let {
@@ -157,30 +146,10 @@ class HookEngine(
             props["ro.product.product.name"] = it
             props["ro.product.odm.name"] = it
         }
-        fields["board"]?.let {
-            props["ro.product.board"] = it
-            props["ro.product.vendor.board"] = it
-            props["ro.product.system.board"] = it
-        }
-        fields["hardware"]?.let {
-            props["ro.hardware"] = it
-            props["ro.boot.hardware"] = it
-            props["ro.product.vendor.hardware"] = it
-            props["ro.product.system.hardware"] = it
-        }
-        fields["display"]?.let { props["ro.build.display.id"] = it }
         fields["build_id"]?.let { props["ro.build.id"] = it }
-        fields["bootloader"]?.let {
-            props["ro.bootloader"] = it
-            props["ro.boot.bootloader"] = it
-        }
         fields["fingerprint"]?.let {
             props["ro.build.fingerprint"] = it
             props["ro.product.vendor.fingerprint"] = it
-        }
-        fields["serial"]?.let {
-            props["ro.serialno"] = it
-            props["ro.boot.serialno"] = it
         }
         fields["timezone"]?.let { props["persist.sys.timezone"] = it }
         if (props.isEmpty()) return
@@ -201,20 +170,6 @@ class HookEngine(
             if (m.name == "get" && !m.isSynthetic) hookOne(m, hooker)
         }
     }
-
-    // ------------------------------------------------------------------ Build.getSerial()
-
-    private fun hookSerial() {
-        val serial = fields["serial"] ?: return
-        try {
-            hookOne(Build::class.java.getDeclaredMethod("getSerial"), fixedHooker(serial))
-        } catch (t: Throwable) {
-            warn("Build.getSerial", t)
-        }
-    }
-
-    // ------------------------------------------------------------------ Android ID
-
     private fun hookAndroidId() {
         val id = fields["android_id"] ?: return
         val hooker = object : XposedInterface.Hooker {
@@ -240,9 +195,6 @@ class HookEngine(
             warn("Settings.Secure.getStringForUser", t)
         }
     }
-
-    // ------------------------------------------------------------------ TelephonyManager
-
     private fun hookTelephony() {
         val imei = fields["imei"]
         val imei2 = fields["imei2"]
@@ -346,9 +298,6 @@ class HookEngine(
             warn("hook ServiceState failed", t)
         }
     }
-
-    // ------------------------------------------------------------------ WifiInfo
-
     private fun hookWifi() {
         fields["wifi_mac"]?.let { hookAllByName(WifiInfo::class.java, "getMacAddress", fixedHooker(it)) }
         fields["wifi_bssid"]?.let { hookAllByName(WifiInfo::class.java, "getBSSID", fixedHooker(it)) }
@@ -391,9 +340,6 @@ class HookEngine(
         }
         return out
     }
-
-    // ------------------------------------------------------------------ BluetoothAdapter
-
     private fun hookBluetooth() {
         val mac = fields["bt_mac"] ?: return
         try {
@@ -486,9 +432,6 @@ class HookEngine(
         }
         return loc
     }
-
-    // ------------------------------------------------------------------ TimeZone / Locale
-
     private fun hookTimeZone() {
         val tzId = fields["timezone"] ?: return
         try {

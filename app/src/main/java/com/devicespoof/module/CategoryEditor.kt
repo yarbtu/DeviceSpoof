@@ -2,7 +2,6 @@ package com.devicespoof.module
 
 import android.app.Dialog
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.graphics.Typeface
 import android.text.Editable
 import android.text.InputType
@@ -21,12 +20,11 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 
 class CategoryEditor(
     private val act: MainActivity,
     private val category: String,
-    initial: Map<String, String>,
+    private val initial: Map<String, String>,
     private val onSave: (LinkedHashMap<String, String>) -> Unit
 ) {
     private val defs = SpoofSchema.fieldsOf(category)
@@ -34,6 +32,10 @@ class CategoryEditor(
     private val rowRefs = LinkedHashMap<String, Pair<CheckBox, EditText>>()
     private var dialog: Dialog? = null
     private var lastAutoTz: String? = null
+    private var lastAutoLat: String? = null
+    private var lastAutoLon: String? = null
+    private var lastLocale: String? = null
+    private var pendingCarrier: LinkedHashMap<String, String>? = null
 
     init {
         for (d in defs) {
@@ -41,6 +43,7 @@ class CategoryEditor(
             if (v.isNotEmpty()) enabled.add(d.key)
         }
         lastAutoTz = initial["timezone"]?.trim()?.ifEmpty { null }
+        lastLocale = initial["locale"]?.trim()?.ifEmpty { null }
     }
 
     fun show() {
@@ -98,8 +101,8 @@ class CategoryEditor(
             }
             SpoofSchema.CAT_ID -> addBtn(Loc.s("随机标识", "Random IDs")) { randomIdentity() }
             SpoofSchema.CAT_NET -> addBtn(Loc.s("随机网络", "Random network")) { randomNetwork() }
-            SpoofSchema.CAT_CARRIER -> addBtn(Loc.s("随机国家/地区", "Random country")) { randomCountry() }
-            SpoofSchema.CAT_GPS -> addBtn(Loc.s("地图选点", "Pick on map")) { showGpsDialog() }
+            SpoofSchema.CAT_CARRIER -> addBtn(Loc.s("随机", "Random")) { randomCountry() }
+            SpoofSchema.CAT_GPS -> addBtn(Loc.s("随机国家", "Random country")) { randomGpsCountry() }
         }
         return row
     }
@@ -121,7 +124,7 @@ class CategoryEditor(
             setTextColor(Ui.MUTED)
         }
         val et = act.makeInput(def.hint, 14f).apply {
-            setText(currentValue(def.key))
+            setText(initial[def.key].orEmpty())
         }
         val editRow = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -173,12 +176,43 @@ class CategoryEditor(
     private fun syncTimeZoneFromLocale(localeTag: String) {
         if (localeTag.isEmpty()) return
         val c = Presets.byLocale(localeTag) ?: return
+        if (localeTag != lastLocale) {
+            lastLocale = localeTag
+            applyCarrierForCountry(c)
+        }
         val tzRow = rowRefs["timezone"] ?: return
         val current = tzRow.second.text.toString().trim()
         if (current.isEmpty() || current == lastAutoTz) {
             tzRow.second.setText(c.timezone)
             tzRow.first.isChecked = true
             lastAutoTz = c.timezone
+        }
+        syncCapitalFromCountry(c, force = false)
+    }
+
+    private fun applyCarrierForCountry(c: CountryProfile) {
+        val fields = Presets.carrierFields(c)
+        pendingCarrier = fields
+        for ((k, v) in fields) if (rowRefs.containsKey(k)) setOptionalField(k, v)
+    }
+
+    private fun syncCapitalFromCountry(c: CountryProfile, force: Boolean) {
+        if (c.lat == 0.0 && c.lon == 0.0) return
+        val latRow = rowRefs["gps_lat"] ?: return
+        val lonRow = rowRefs["gps_lon"] ?: return
+        val la = String.format(java.util.Locale.US, "%.6f", c.lat)
+        val lo = String.format(java.util.Locale.US, "%.6f", c.lon)
+        val curLat = latRow.second.text.toString().trim()
+        val curLon = lonRow.second.text.toString().trim()
+        if (force || curLat.isEmpty() || curLat == lastAutoLat) {
+            latRow.second.setText(la)
+            latRow.first.isChecked = true
+            lastAutoLat = la
+        }
+        if (force || curLon.isEmpty() || curLon == lastAutoLon) {
+            lonRow.second.setText(lo)
+            lonRow.first.isChecked = true
+            lastAutoLon = lo
         }
     }
 
@@ -191,7 +225,7 @@ class CategoryEditor(
             val la = latText.toDoubleOrNull()
             val lo = lonText.toDoubleOrNull()
             if (la == null || la < -90.0 || la > 90.0 || lo == null || lo < -180.0 || lo > 180.0) {
-                Toast.makeText(act, "GPS 坐标无效：纬度 -90 ~ 90，经度 -180 ~ 180", Toast.LENGTH_SHORT).show()
+                act.toastTop("GPS 坐标无效：纬度 -90 ~ 90，经度 -180 ~ 180")
                 return
             }
         }
@@ -202,15 +236,15 @@ class CategoryEditor(
             val v = row.second.text.toString().trim()
             if (row.first.isChecked && v.isNotEmpty()) out[def.key] = v
         }
+        pendingCarrier?.let { for ((k, v) in it) out[k] = v }
         onSave(out)
         dialog?.dismiss()
-        Toast.makeText(act, Loc.s("已保存「${SpoofSchema.catLabel(category)}」设置", "\"${SpoofSchema.catLabel(category)}\" saved"), Toast.LENGTH_SHORT).show()
+        act.toastTop(Loc.s("已保存「${SpoofSchema.catLabel(category)}」设置", "\"${SpoofSchema.catLabel(category)}\" saved"))
     }
 
     private fun applyModel(m: ModelPreset) {
         val map = m.toMap()
         for (def in defs) {
-            if (def.key == "serial") continue
             val v = map[def.key] ?: continue
             val row = rowRefs[def.key] ?: continue
             if (v.isNotEmpty()) {
@@ -226,12 +260,12 @@ class CategoryEditor(
     private fun randomModel() {
         val all = Presets.allModels(act)
         if (all.isEmpty()) {
-            Toast.makeText(act, "机型库读取失败", Toast.LENGTH_SHORT).show()
+            act.toastTop("机型库读取失败")
             return
         }
         val m = all.random()
         applyModel(m)
-        Toast.makeText(act, "已随机机型 ${m.name}（${m.model}）", Toast.LENGTH_SHORT).show()
+        act.toastTop("已随机机型 ${m.name}（${m.model}）")
     }
 
     private fun randomIdentity() {
@@ -239,7 +273,7 @@ class CategoryEditor(
         setField("imei", Rand.imei())
         setField("imei2", Rand.imei())
         setField("meid", Rand.meid())
-        Toast.makeText(act, "已随机设备标识", Toast.LENGTH_SHORT).show()
+        act.toastTop("已随机设备标识")
     }
 
     private fun randomNetwork() {
@@ -247,106 +281,104 @@ class CategoryEditor(
         setField("wifi_bssid", Rand.mac())
         setField("wifi_ssid", Rand.ssid())
         setField("bt_mac", Rand.mac())
-        Toast.makeText(act, "已随机网络信息", Toast.LENGTH_SHORT).show()
+        act.toastTop("已随机网络信息")
     }
 
+    private fun setOptionalField(key: String, value: String) {
+        val row = rowRefs[key] ?: return
+        row.second.setText(value)
+        row.first.isChecked = value.isNotEmpty()
+    }
+
+    private fun anchoredCarrierCountry(): CountryProfile? =
+        Presets.byIso(currentValue("sim_country")) ?: Presets.byLocale(currentValue("locale"))
+
     private fun randomCountry() {
-        val c = Presets.countries.random()
-        setField("sim_operator", c.simOperator)
-        setField("sim_operator_name", c.operatorName)
-        setField("sim_country", c.iso)
-        setField("subscriber_id", Rand.imsi(c.mcc))
-        setField("sim_serial", Rand.iccid())
-        setField("phone_number", Rand.phone(c))
-        Toast.makeText(act, "已随机运营商：${c.label}（${c.operatorName}）", Toast.LENGTH_SHORT).show()
+        val anchor = anchoredCarrierCountry()
+        val c = anchor ?: Presets.countries.random()
+        for ((k, v) in Presets.carrierFields(c)) setOptionalField(k, v)
+        val op = if (c.operatorName.isNotEmpty()) "（${c.operatorName}）" else ""
+        if (anchor != null) {
+            act.toastTop("已随机 ${c.label} 运营商：${c.operatorName}${if (c.simOperator.isNotEmpty()) "（${c.simOperator}）" else ""}")
+        } else {
+            act.toastTop("未选择国家/地区，已随机：${c.label}$op")
+        }
+    }
+
+    private fun applyCountry(c: CountryProfile) {
+        val tzRow = rowRefs["timezone"]
+        if (tzRow != null) {
+            tzRow.second.setText(c.timezone)
+            tzRow.first.isChecked = true
+            lastAutoTz = c.timezone
+        }
+        syncCapitalFromCountry(c, force = true)
+        applyCarrierForCountry(c)
     }
 
     private fun applyLocale(tag: String) {
         setField("locale", tag)
-        val c = Presets.byLocale(tag)
-        val tzRow = rowRefs["timezone"]
-        if (c != null && tzRow != null) {
-            tzRow.second.setText(c.timezone)
-            tzRow.first.isChecked = true
-            lastAutoTz = c.timezone
-            Toast.makeText(act, "已选择 ${c.locale}（${c.label}），时区自动设为 ${c.timezone}", Toast.LENGTH_SHORT).show()
-        }
+        lastLocale = tag
+        val c = Presets.byLocale(tag) ?: return
+        applyCountry(c)
+        val extra = if (c.lat != 0.0 || c.lon != 0.0) {
+            "，GPS 自动设为${c.capital}（${String.format(java.util.Locale.US, "%.4f", c.lat)}, ${String.format(java.util.Locale.US, "%.4f", c.lon)}）"
+        } else ""
+        val carrierNote = if (c.operatorName.isNotEmpty()) "，运营商自动设为 ${c.operatorName}" else "，运营商信息暂无"
+        act.toastTop("已选择 ${c.locale}（${c.label}），时区自动设为 ${c.timezone}$extra$carrierNote", true)
+    }
+
+    private fun randomGpsCountry() {
+        val c = Presets.countries.random()
+        setField("locale", c.locale)
+        lastLocale = c.locale
+        applyCountry(c)
+        val extra = if (c.lat != 0.0 || c.lon != 0.0) "，GPS 设为${c.capital}" else ""
+        val carrierNote = if (c.operatorName.isNotEmpty()) "，运营商 ${c.operatorName}" else ""
+        act.toastTop("已随机国家：${c.label}（${c.locale}），时区 ${c.timezone}$extra$carrierNote", true)
     }
 
     private fun showLocaleDialog() {
         val items = Presets.countries
             .map { "${it.locale}  ·  ${it.label}" to "${it.locale} ${it.label} ${it.iso}" }
             .sortedBy { it.first.lowercase() }
-        showSearchSingleChoice("选择语言地区（自动匹配当地时区）", items) { idx ->
+        showSearchSingleChoice("选择语言地区（自动匹配时区、首都经纬度并生成运营商信息）", items) { idx ->
             val display = items[idx].first
             applyLocale(display.substringBefore("  ·").trim())
         }
     }
 
-    private fun showModelPicker() {
+private fun showModelPicker() {
         val groups = Presets.groups(act)
         val total = groups.sumOf { it.models.size }
         if (groups.isEmpty()) {
-            Toast.makeText(act, "机型库读取失败", Toast.LENGTH_SHORT).show()
+            act.toastTop("机型库读取失败")
             return
         }
         val box = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(act.dp(18), act.dp(8), act.dp(18), 0)
+            setPadding(act.dp(18), act.dp(28), act.dp(18), 0)
         }
-        val search = act.makeInput("模糊搜索：品牌 / 机型名 / 型号代码 / 设备代号")
-        box.addView(search)
-
-        fun sectionLabel(t: String) = TextView(act).apply {
-            text = t
-            textSize = 12f
+        val brandBtn = act.makeSoftButton(Loc.s("选择品牌", "Pick brand"), 18f) {}
+        box.addView(brandBtn, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, act.dp(58)
+        ).apply { topMargin = act.dp(8) })
+        val modelLabel = TextView(act).apply {
+            textSize = 13f
             setTextColor(Ui.MUTED)
-            setPadding(act.dp(2), act.dp(8), 0, act.dp(4))
+            setPadding(act.dp(2), act.dp(16), 0, act.dp(8))
         }
-        box.addView(sectionLabel("品牌"))
-        val brandList = ListView(act).apply {
-            divider = null
-            background = act.roundedBg(Ui.INPUT_BG, 10, Ui.INPUT_BORDER)
-        }
-        box.addView(brandList, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, act.dp(140)))
-        box.addView(sectionLabel("型号（点击直接应用）"))
+        box.addView(modelLabel)
         val modelList = ListView(act).apply {
             divider = null
             background = act.roundedBg(Ui.INPUT_BG, 10, Ui.INPUT_BORDER)
         }
-        box.addView(modelList, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, act.dp(250)).apply {
-            bottomMargin = act.dp(4)
-        })
+        box.addView(modelList, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        var query = ""
         var selBrand = 0
-        val shownBrands = ArrayList<Int>()
+        var brandChosen = false
         val shownModels = ArrayList<ModelPreset>()
-
-        fun hayModel(m: ModelPreset): String =
-            listOf(m.name, m.model, m.device, m.product, m.brand, m.manufacturer, "android" + m.release).joinToString(" ").lowercase()
-
-        fun hayBrand(g: Presets.ModelGroup): String = (g.name + " " + g.en + " " + g.id).lowercase()
-
-        val brandAdapter = object : BaseAdapter() {
-            override fun getCount(): Int = shownBrands.size
-            override fun getItem(position: Int): Any = shownBrands[position]
-            override fun getItemId(position: Int): Long = shownBrands[position].toLong()
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
-                val idx = shownBrands[position]
-                val g = groups[idx]
-                val selected = idx == selBrand
-                return TextView(act).apply {
-                    text = "${g.name}  ${g.en}  ·  ${g.models.size} 款"
-                    textSize = 14f
-                    setTextColor(Ui.TEXT)
-                    if (selected) setTypeface(typeface, Typeface.BOLD)
-                    setPadding(act.dp(12), act.dp(9), act.dp(12), act.dp(9))
-                    background = if (selected) act.roundedBg(Ui.SOFT_BG, 8) else null
-                }
-            }
-        }
-        brandList.adapter = brandAdapter
+        lateinit var dlg: Dialog
 
         val modelAdapter = object : BaseAdapter() {
             override fun getCount(): Int = shownModels.size
@@ -372,75 +404,88 @@ class CategoryEditor(
                     textSize = 11f
                     setTextColor(Ui.MUTED)
                 })
+                col.setOnClickListener {
+                    applyModel(m)
+                    dlg.dismiss()
+                    act.toastTop("已填充 ${m.name}（${m.model}），点「保存」生效")
+                }
                 return col
             }
         }
         modelList.adapter = modelAdapter
 
         fun rebuild() {
-            val q = query.trim().lowercase()
-            val parts = if (q.isEmpty()) emptyList() else q.split(Regex("\\s+")).filter { it.isNotEmpty() }
-            shownBrands.clear()
-            if (parts.isEmpty()) {
-                for (i in groups.indices) shownBrands.add(i)
-            } else {
-                for (i in groups.indices) {
-                    val g = groups[i]
-                    val hitBrand = parts.all { hayBrand(g).contains(it) }
-                    val hitModel = g.models.any { m -> val h = hayModel(m); parts.all { h.contains(it) } }
-                    if (hitBrand || hitModel) shownBrands.add(i)
-                }
+            val g = groups[selBrand]
+            if (brandChosen) {
+                brandBtn.text = if (g.name == g.en) g.name else "${g.name} ${g.en}"
             }
-            if (shownBrands.isEmpty()) {
-                selBrand = -1
-            } else if (!shownBrands.contains(selBrand)) {
-                selBrand = shownBrands[0]
-            }
+            modelLabel.text = Loc.s(
+                "型号（${g.name} · ${g.models.size} 款 · 点击直接应用）",
+                "Models (${g.en} · ${g.models.size} · tap to apply)"
+            )
             shownModels.clear()
-            if (selBrand >= 0) {
-                for (m in groups[selBrand].models) {
-                    if (parts.isEmpty()) {
-                        shownModels.add(m)
-                    } else {
-                        val h = hayModel(m)
-                        if (parts.all { h.contains(it) } || parts.all { hayBrand(groups[selBrand]).contains(it) }) shownModels.add(m)
+            shownModels.addAll(g.models)
+            modelAdapter.notifyDataSetChanged()
+            modelList.setSelection(0)
+        }
+
+        fun showBrandPicker() {
+            val list = ListView(act).apply {
+                divider = null
+                background = act.roundedBg(Ui.INPUT_BG, 10, Ui.INPUT_BORDER)
+            }
+            lateinit var brandDlg: Dialog
+            val adapter = object : BaseAdapter() {
+                override fun getCount(): Int = groups.size
+                override fun getItem(position: Int): Any = groups[position]
+                override fun getItemId(position: Int): Long = position.toLong()
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+                    val g = groups[position]
+                    val selected = position == selBrand
+                    return TextView(act).apply {
+                        text = "${g.name}  ${g.en}  ·  ${g.models.size} 款"
+                        textSize = 14f
+                        setTextColor(Ui.TEXT)
+                        if (selected) setTypeface(typeface, Typeface.BOLD)
+                        setPadding(act.dp(12), act.dp(10), act.dp(12), act.dp(10))
+                        background = if (selected) act.roundedBg(Ui.SOFT_BG, 8) else null
+                        setOnClickListener {
+                            brandChosen = true
+                            selBrand = position
+                            rebuild()
+                            brandDlg.dismiss()
+                        }
                     }
                 }
             }
-            brandAdapter.notifyDataSetChanged()
-            modelAdapter.notifyDataSetChanged()
+            list.adapter = adapter
+            val brandRoot = LinearLayout(act).apply {
+                orientation = LinearLayout.VERTICAL
+                background = act.roundedBg(Ui.CARD, 24)
+                clipToOutline = true
+            }
+            brandRoot.addView(act.makePopupHeader(Loc.s("选择品牌", "Pick brand")) { brandDlg.dismiss() })
+            brandRoot.addView(list, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            ).apply { setMargins(act.dp(18), act.dp(4), act.dp(18), 0) })
+            brandRoot.addView(act.makeSoftButton(Loc.s("取消", "Cancel")) { brandDlg.dismiss() }, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, act.dp(46)
+            ).apply { setMargins(act.dp(18), act.dp(10), act.dp(18), act.dp(16)) })
+            brandDlg = showPopupDialog(act, brandRoot, 0.86f, 0.72f)
         }
+
+        brandBtn.setOnClickListener { showBrandPicker() }
 
         val root = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             background = act.roundedBg(Ui.CARD, 24)
             clipToOutline = true
         }
-        lateinit var dlg: Dialog
         root.addView(act.makePopupHeader(Loc.s("选择机型（${groups.size} 个品牌 · $total 款）", "Pick model (${groups.size} brands · $total models)")) { dlg.dismiss() })
         root.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(act.makeSoftButton(Loc.s("取消", "Cancel")) { dlg.dismiss() }, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, act.dp(46)
         ).apply { setMargins(act.dp(18), act.dp(10), act.dp(18), act.dp(16)) })
-
-        search.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, after: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                query = s?.toString().orEmpty()
-                rebuild()
-            }
-        })
-        brandList.setOnItemClickListener { _, _, position, _ ->
-            selBrand = shownBrands[position]
-            rebuild()
-        }
-        modelList.setOnItemClickListener { _, _, position, _ ->
-            val m = shownModels[position]
-            applyModel(m)
-            dlg.dismiss()
-            Toast.makeText(act, "已填充 ${m.name}（${m.model}），点「保存」生效", Toast.LENGTH_SHORT).show()
-        }
         rebuild()
         dlg = showPopupDialog(act, root, 0.94f, 0.86f)
     }
@@ -458,9 +503,9 @@ class CategoryEditor(
         val tz = currentValue("timezone")
         val iso = currentValue("sim_country").lowercase()
         val loc = currentValue("locale")
-        return Presets.countries.firstOrNull { it.timezone == tz }
-            ?: Presets.byIso(iso)
+        return Presets.byIso(iso)
             ?: Presets.byLocale(loc)
+            ?: Presets.countries.firstOrNull { it.timezone == tz }
     }
 
     private fun showGpsDialog() {
@@ -468,7 +513,7 @@ class CategoryEditor(
 
         var curLat = currentValue("gps_lat").toDoubleOrNull() ?: Double.NaN
         var curLon = currentValue("gps_lon").toDoubleOrNull() ?: Double.NaN
-        var hasPoint = curLat in -90.0..90.0 && curLon in -180.0..180.0
+        val hasPoint = curLat in -90.0..90.0 && curLon in -180.0..180.0
         if (!hasPoint) {
             val c = currentCountry()
             if (c != null && (c.lat != 0.0 || c.lon != 0.0)) {
@@ -476,7 +521,6 @@ class CategoryEditor(
             } else {
                 curLat = 39.9042; curLon = 116.4074
             }
-            hasPoint = true
         }
 
         val box = LinearLayout(act).apply {
@@ -558,11 +602,17 @@ class CategoryEditor(
         }
         resultList.adapter = adapter
 
+        fun applyPicked(lat: Double, lon: Double) {
+            setField("gps_lat", fmtCoord(lat))
+            setField("gps_lon", fmtCoord(lon))
+        }
+
         web.addJavascriptInterface(GpsBridge { lat, lon ->
             act.runOnUiThread {
                 curLat = lat; curLon = lon
                 latIn.setText(fmtCoord(lat))
                 lonIn.setText(fmtCoord(lon))
+                applyPicked(lat, lon)
             }
         }, "AndroidBridge")
         web.webViewClient = object : WebViewClient() {
@@ -583,6 +633,7 @@ class CategoryEditor(
             curLat = lat; curLon = lon
             latIn.setText(fmtCoord(lat))
             lonIn.setText(fmtCoord(lon))
+            applyPicked(lat, lon)
             web.evaluateJavascript(
                 "window.setPoint && window.setPoint(${fmtCoord(lat)}, ${fmtCoord(lon)}, $zoom, true);",
                 null
@@ -632,17 +683,17 @@ class CategoryEditor(
             val la = latIn.text.toString().trim().toDoubleOrNull()
             val lo = lonIn.text.toString().trim().toDoubleOrNull()
             if (la == null || la < -90.0 || la > 90.0) {
-                Toast.makeText(act, "纬度需为 -90 ~ 90 的数字", Toast.LENGTH_SHORT).show()
+                act.toastTop("纬度需为 -90 ~ 90 的数字")
                 return@makePrimaryButton
             }
             if (lo == null || lo < -180.0 || lo > 180.0) {
-                Toast.makeText(act, "经度需为 -180 ~ 180 的数字", Toast.LENGTH_SHORT).show()
+                act.toastTop("经度需为 -180 ~ 180 的数字")
                 return@makePrimaryButton
             }
             setField("gps_lat", fmtCoord(la))
             setField("gps_lon", fmtCoord(lo))
             dlg.dismiss()
-            Toast.makeText(act, "已填入 GPS 坐标（${fmtCoord(la)}, ${fmtCoord(lo)}），点「保存」生效", Toast.LENGTH_SHORT).show()
+            act.toastTop("已填入 GPS 坐标（${fmtCoord(la)}, ${fmtCoord(lo)}），点「保存」生效")
         }, LinearLayout.LayoutParams(0, act.dp(46), 1f))
         root.addView(footer)
 

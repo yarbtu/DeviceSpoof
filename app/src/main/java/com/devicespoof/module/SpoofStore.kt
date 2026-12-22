@@ -9,8 +9,39 @@ object SpoofStore {
 
     fun prefs(ctx: Context) = SpoofSchema.prefs(ctx)
 
+    private val REMOVED_FIELDS = setOf("board", "hardware", "display", "bootloader", "serial")
+
+    private fun cleanupRemovedFields(ctx: Context) {
+        val sp = prefs(ctx)
+        val edit = sp.edit()
+        var changed = false
+        val general = SpoofSchema.parseFields(sp.getString(SpoofSchema.BLOB_KEY, null))
+        if (general.keys.removeAll(REMOVED_FIELDS)) {
+            edit.putString(SpoofSchema.BLOB_KEY, SpoofSchema.makeBlob(general))
+            changed = true
+        }
+        val map = appBlobs(ctx)
+        var mapChanged = false
+        for (pkg in map.keys.toList()) {
+            val fields = SpoofSchema.parseFields(map[pkg])
+            if (fields.keys.removeAll(REMOVED_FIELDS)) {
+                mapChanged = true
+                if (fields.isEmpty()) map.remove(pkg) else map[pkg] = SpoofSchema.makeBlob(fields)
+            }
+        }
+        if (mapChanged) {
+            edit.putString(SpoofSchema.APP_BLOBS_KEY, mapToJson(map))
+            changed = true
+        }
+        if (changed) {
+            edit.commit()
+            publish(ctx)
+        }
+    }
+
     fun migrate(ctx: Context) {
         val sp = prefs(ctx)
+        cleanupRemovedFields(ctx)
         if (sp.contains(SpoofSchema.ROUTE_GENERAL_KEY) || sp.contains(SpoofSchema.ROUTE_SINGLE_KEY)) return
         val targets = sp.getStringSet(SpoofSchema.TARGETS_KEY, emptySet()) ?: emptySet()
         val appBlobs = appBlobs(ctx)
@@ -70,7 +101,7 @@ object SpoofStore {
     fun saveGeneralCategory(ctx: Context, category: String, fields: Map<String, String>) {
         val all = generalFields(ctx)
         for (def in SpoofSchema.fieldsOf(category)) all.remove(def.key)
-        for ((k, v) in fields) if (v.isNotEmpty()) all[k] = v
+        for ((k, v) in fields) if (v.isNotEmpty()) all[k] = v else all.remove(k)
         val blob = SpoofSchema.makeBlob(all)
         prefs(ctx).edit().putString(SpoofSchema.BLOB_KEY, blob).commit()
         publish(ctx)
@@ -80,7 +111,7 @@ object SpoofStore {
         val map = appBlobs(ctx)
         val all = SpoofSchema.parseFields(map[pkg])
         for (def in SpoofSchema.fieldsOf(category)) all.remove(def.key)
-        for ((k, v) in fields) if (v.isNotEmpty()) all[k] = v
+        for ((k, v) in fields) if (v.isNotEmpty()) all[k] = v else all.remove(k)
         if (all.isEmpty()) map.remove(pkg) else map[pkg] = SpoofSchema.makeBlob(all)
         prefs(ctx).edit().putString(SpoofSchema.APP_BLOBS_KEY, mapToJson(map)).commit()
         publish(ctx)

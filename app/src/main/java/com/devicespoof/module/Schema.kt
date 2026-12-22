@@ -31,7 +31,7 @@ object SpoofSchema {
     const val CAT_CARRIER = "运营商"
     const val CAT_GPS = "GPS定位"
 
-    val groups = listOf(CAT_MODEL, CAT_ID, CAT_NET, CAT_CARRIER, CAT_GPS)
+    val groups = listOf(CAT_MODEL, CAT_ID, CAT_NET, CAT_GPS, CAT_CARRIER)
 
     val fields: List<FieldDef> = listOf(
 
@@ -40,13 +40,8 @@ object SpoofSchema {
         FieldDef("model", "型号 MODEL", CAT_MODEL, "23127PN0CC"),
         FieldDef("device", "设备代号 DEVICE", CAT_MODEL, "houji"),
         FieldDef("product", "产品名 PRODUCT", CAT_MODEL, "houji"),
-        FieldDef("board", "主板 BOARD", CAT_MODEL, "kalama"),
-        FieldDef("hardware", "硬件 HARDWARE", CAT_MODEL, "qcom"),
-        FieldDef("display", "显示版本 DISPLAY", CAT_MODEL, "UKQ1.230804.001"),
         FieldDef("build_id", "构建编号 ID", CAT_MODEL, "UKQ1.230804.001"),
-        FieldDef("bootloader", "引导程序 BOOTLOADER", CAT_MODEL, "unknown"),
         FieldDef("fingerprint", "系统指纹 FINGERPRINT", CAT_MODEL, "品牌/产品/设备:版本/ID/增量:类型/标签"),
-        FieldDef("serial", "序列号 SERIAL", CAT_MODEL, "随机字母数字"),
 
         FieldDef("android_id", "Android ID", CAT_ID, "16 位十六进制"),
         FieldDef("imei", "IMEI（卡槽 1）", CAT_ID, "15 位数字"),
