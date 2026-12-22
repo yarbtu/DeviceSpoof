@@ -1,5 +1,7 @@
 # 设备伪装（DeviceSpoof）2.0
 
+**语言 / Languages:** [简体中文](#设备伪装devicespoof20) | [English](#devicespoof-20-english)
+
 [![Build Debug APK](https://github.com/yarbtu/DeviceSpoof/actions/workflows/build.yml/badge.svg)](https://github.com/yarbtu/DeviceSpoof/actions/workflows/build.yml)
 
 一个面向 LSPosed 的设备伪装模块：按应用分别伪装设备型号、设备标识、网络信息、运营商和 GPS 定位信息。
@@ -95,6 +97,8 @@ app/src/main/java/com/devicespoof/module/
 ---
 
 # DeviceSpoof 2.0 (English)
+
+**Language:** [简体中文](#设备伪装devicespoof20) | [English](#devicespoof-20-english)
 
 An LSPosed module for per-app device spoofing: device model, identifiers, network information, carrier and GPS location.
 
