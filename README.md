@@ -10,13 +10,13 @@
 
 ### 全新应用图标
 
-- 新图标以“盾牌 + 白色手机 + 绿色对勾”为核心视觉，传达“保护设备隐私、伪装生效”的含义。
+- 新图标以“盾牌 + 白色手机 + 绿色对勾”为核心视觉，传达保护设备隐私与伪装生效的含义。
 - 底色采用与应用界面一致的 `#C7D1DA` 蓝灰色，并制作成自适应图标（Adaptive Icon），在不同桌面形状下都能保持一致观感。
-- 已删除旧版图标资源及无用的炸弹图标。
+- 已删除旧版图标资源及无用的图标。
 
 ### 交互页面重构
 
-界面重做为浅色主题：`#C7D1DA` 背景搭配米白圆角卡片，底部导航统一为 **通配 / 分流 / 定制** 三个标签，图标在上、文字居中在下。
+界面重做为浅色主题，底部导航统一为 **通配 / 分流 / 定制** 三个标签，图标在上、文字居中在下。
 
 - **通配页**
   - 顶部为“通配列表”入口，点开后以浮层展示正在使用通配库的应用列表。
@@ -43,14 +43,7 @@
 - 增加 LSPosed 连接状态检测与作用域过滤：只展示模块作用域内的应用。
 - 统一中文术语为“通配库 / 定制库”，并补全英文界面，跟随系统语言自动切换。
 - 修复 ColorOS 等系统下应用资源配置以 `en_US` 开头导致始终显示英文的问题。
-- 删除源码中全部中文注释与不再使用的旧图标、旧资源。
-
-### BUG 修复
-
-- 修复右滑露出删除按钮后点击无响应的问题（修正滑动布局的触摸拦截判断）。
-- 修复在通配列表 / 定制列表删除应用后无法回到分流列表的问题。
-- 修复删除应用后其在模板库中的残留配置未清空的问题。
-- 修复空列表提示文案、列表高度跳动与底部导航图标文字未对齐等界面问题。
+- 删除源码不再使用的旧图标、旧资源。
 
 ## 使用方法
 
@@ -99,10 +92,6 @@ app/src/main/java/com/devicespoof/module/
 - 部分应用会检测 Hook 或校验系统返回值，可能无法生效。
 - 不同 Android 版本与厂商 ROM 的系统接口存在差异，伪装效果以实际测试为准。
 
-## 致谢与仓库
-
-项目仓库：<https://github.com/yarbtu/DeviceSpoof>
-
 ---
 
 # DeviceSpoof 2.0 (English)
@@ -115,13 +104,13 @@ An LSPosed module for per-app device spoofing: device model, identifiers, networ
 
 ### New App Icon
 
-- The new icon centers on a **shield + white phone + green check mark**, conveying privacy protection and active spoofing.
+- The new icon centers on a **shield + white phone + green check mark**, conveying device privacy protection and active spoofing.
 - The background uses the same `#C7D1DA` blue-gray as the app UI, shipped as an adaptive icon so it looks consistent across launcher shapes.
-- Removed the old launcher icon resources and the unused bomb icon.
+- Removed the old launcher icon resources and unused icons.
 
 ### Redesigned Interaction
 
-The UI now uses a light theme: `#C7D1DA` background with off-white rounded cards. The bottom navigation has three tabs — **General / Route / Custom** — with icons above centered labels.
+The UI now uses a light theme. The bottom navigation has three tabs — **General / Route / Custom** — with icons above centered labels.
 
 - **General**
   - A “General List” entry at the top opens an overlay showing apps currently using the general library.
@@ -148,14 +137,7 @@ The UI now uses a light theme: `#C7D1DA` background with off-white rounded cards
 - Added LSPosed connection detection and scope filtering, so only apps in the module scope are listed.
 - Unified terminology as “General library / Custom library” and completed English localization with automatic system-language switching.
 - Fixed the issue on ColorOS and similar systems where apps stayed in English because their resource locales started with `en_US`.
-- Removed all Chinese source comments and unused legacy icons/resources.
-
-### Bug Fixes
-
-- Fixed the unresponsive Delete button after swiping right (corrected touch interception in the swipe-reveal layout).
-- Fixed the issue where deleting an app from the General/Custom list did not return it to the Route list.
-- Fixed leftover configuration in the template libraries after deleting an app.
-- Fixed empty-list hints, list height jumps and misaligned bottom navigation icons/labels.
+- Removed legacy icons and resources no longer used by the source.
 
 ## Usage
 
@@ -203,7 +185,3 @@ app/src/main/java/com/devicespoof/module/
 - Requires LSPosed; rooted devices without LSPosed are not supported.
 - Some apps detect hooks or verify system return values and may not be affected.
 - System APIs differ across Android versions and vendor ROMs; actual results depend on the target device.
-
-## Repository
-
-<https://github.com/yarbtu/DeviceSpoof>
